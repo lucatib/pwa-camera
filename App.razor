@@ -1,0 +1,35 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+<main>
+<header><h1>PWA Camera</h1><p>Laboratory camera</p></header>
+<section class="preview"><video id="preview" autoplay playsinline muted></video></section>
+<section class="panel">
+  <div class="actions"><button id="start">Start camera</button><button id="stop" disabled>Stop</button><button id="snapshot" disabled>Capture frame</button></div>
+  <label>Camera<select id="camera" disabled></select></label>
+  <label>Preview filter<select id="filter"><option value="none">Original</option><option value="grayscale(1)">Grayscale</option><option value="contrast(1.7)">High contrast</option><option value="grayscale(1) contrast(2)">Component markings</option></select></label>
+  <div id="controls"></div>
+  <p id="status" role="status">Start the camera to discover available controls.</p>
+  <details><summary>Camera diagnostics</summary><pre id="diagnostics"></pre></details>
+</section>
+<section class="panel"><h2>WebRTC streaming</h2>
+  <label>WHIP endpoint (HTTPS)<input id="endpoint" type="url" placeholder="https://server.example/camera/whip" /></label>
+  <div class="actions"><button id="publish" disabled>Start streaming</button><button id="disconnect" disabled>Disconnect</button></div>
+  <p id="streamStatus" role="status">Disconnected.</p>
+</section>
+</main>
+@code {
+    private IJSObjectReference? module;
+    protected override async Task OnAfterRenderAsync(bool firstRender) {
+        if(firstRender) {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./camera.js");
+            await module.InvokeVoidAsync("initialize");
+        }
+    }
+    public async ValueTask DisposeAsync() {
+        if(module is not null) {
+            await module.InvokeVoidAsync("dispose");
+            await module.DisposeAsync();
+        }
+    }
+}

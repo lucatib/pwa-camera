@@ -1,0 +1,113 @@
+let stream, peer, sessionUrl, publishing=false, changing=false, alive=true;
+const $=id=>document.getElementById(id);
+const track=()=>stream?.getVideoTracks()[0];
+const status=message=>{$('status').textContent=message};
+const streamStatus=message=>{$('streamStatus').textContent=message};
+function buttons(){
+ const active=track()?.readyState==='live';
+ $('start').disabled=active||changing;
+ $('stop').disabled=!active||changing||publishing;
+ $('camera').disabled=!active||changing||publishing||!!peer;
+ $('snapshot').disabled=!active;
+ $('publish').disabled=!active||changing||publishing||!!peer;
+ $('disconnect').disabled=!peer||publishing;
+}
+function diagnostic(){
+ $('diagnostics').textContent=JSON.stringify({settings:track()?.getSettings(),capabilities:track()?.getCapabilities?.()},null,2);
+}
+async function setControl(key,value){
+ try{
+ const t=track(); if(!t) return;
+ let constraint={[key]:value};
+ if(key==='focusDistance'&&t.getCapabilities?.().focusMode?.includes('manual')) constraint.focusMode='manual';
+ await t.applyConstraints({advanced:[constraint]});
+ const actual=t.getSettings()[key];
+ status(actual===undefined?'Command sent; the browser did not confirm the value.':key+': '+actual);
+ diagnostic();
+ }catch(e){status(e.message)}
+}
+function controls(){
+ const root=$('controls'); root.replaceChildren();
+ const t=track(); const caps=t?.getCapabilities?.()??{}; const settings=t?.getSettings()??{};
+ for(const [key,title] of Object.entries({zoom:'Zoom',focusMode:'Focus mode',focusDistance:'Focus distance',exposureMode:'Exposure mode',exposureCompensation:'Exposure compensation',torch:'Torch'})){
+ const cap=caps[key]; if(cap===undefined)continue;
+ const label=document.createElement('label');label.textContent=title;
+ let input;
+ if(Array.isArray(cap)&&key!=='torch'){
+ input=document.createElement('select');for(const mode of cap)input.add(new Option(mode,mode));input.value=settings[key]??cap[0];
+ }else if(key==='torch'){
+ if(cap===false||(Array.isArray(cap)&&!cap.includes(true)))continue;
+ input=document.createElement('input'); input.type='checkbox';input.checked=!!settings[key];
+ }else if(typeof cap==='object'&&Number.isFinite(cap.min)&&Number.isFinite(cap.max)&&cap.max>cap.min){
+ input=document.createElement('input');input.type='range';input.min=cap.min;input.max=cap.max;input.step=cap.step||'any';input.value=settings[key]??cap.min;
+ }else continue;
+ input.onchange=()=>setControl(key,input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value);
+ label.append(input);root.append(label);
+ }
+ diagnostic();
+}
+async function openCamera(id){
+ if(changing||publishing||peer)return;
+ changing=true;buttons();
+ try{
+ if(!isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('A trusted HTTPS connection is required to access the camera.');
+ stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null; controls();
+ const constraints={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}})};
+ stream=await navigator.mediaDevices.getUserMedia({video:constraints,audio:false});
+ if(!alive){stream.getTracks().forEach(t=>t.stop());stream=undefined;return;}
+ $('preview').srcObject=stream;await $('preview').play();
+ const cameras=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+ $('camera').replaceChildren();cameras.forEach((d,i)=>$('camera').add(new Option(d.label||'Camera '+(i+1),d.deviceId)));
+ $('camera').value=track().getSettings().deviceId??'';
+ controls();status(track().label||'Camera active.');
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status(e.message)}
+ finally{changing=false;buttons()}
+}
+function snapshot(){
+ const video=$('preview');if(!video.videoWidth){status('Wait for the first frame.');return;}
+ const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0);
+ canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+}
+async function disconnect(){
+ const old=peer;peer=undefined;old?.close();
+ const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
+ streamStatus('Disconnected.');buttons();
+}
+async function publish(){
+ if(changing||publishing||peer||track()?.readyState!=='live')return;
+ publishing=true;buttons();streamStatus('Connecting…');
+ try{
+ const endpoint=new URL($('endpoint').value);
+ if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
+ const pc=new RTCPeerConnection();peer=pc;
+ pc.addTransceiver(track(),{direction:'sendonly',streams:[stream]});
+ pc.onconnectionstatechange=()=>{if(peer===pc)streamStatus('WebRTC: '+pc.connectionState);};
+ await pc.setLocalDescription(await pc.createOffer());
+ await new Promise((resolve,reject)=>{
+  if(pc.iceGatheringState==='complete'){resolve();return;}
+  const timeout=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',check);reject(Error('ICE gathering timed out.'));},12000);
+  function check(){if(pc.iceGatheringState==='complete'){clearTimeout(timeout);pc.removeEventListener('icegatheringstatechange',check);resolve();}}
+  pc.addEventListener('icegatheringstatechange',check);check();
+ });
+ const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/sdp'},body:pc.localDescription.sdp,signal:AbortSignal.timeout(15000)});
+ if(response.status!==201)throw Error('WHIP HTTP '+response.status);
+ const location=response.headers.get('Location');if(location){
+  const resource=new URL(location,endpoint);
+  if(resource.origin!==endpoint.origin)throw Error('Unexpected WHIP session origin.');
+  sessionUrl=resource.href;
+ }
+ await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
+ streamStatus('WebRTC: '+pc.connectionState);
+ }catch(e){await disconnect();streamStatus(e.message)}
+ finally{publishing=false;buttons()}
+}
+async function stop(){
+ await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('Camera stopped.');buttons();
+}
+export function initialize(){
+ alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
+ $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
+ $('publish').onclick=publish;$('disconnect').onclick=disconnect;buttons();
+}
+export async function dispose(){alive=false;await stop();}
