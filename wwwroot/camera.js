@@ -168,6 +168,12 @@ async function disconnect(){
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
  streamStatus('Disconnected.');buttons();
 }
+// The receiver answered over the internet, but the video goes to it over the local network.
+async function unreachable(pc){
+ if(peer!==pc)return;
+ await disconnect();
+ streamStatus('The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then press Publish.');
+}
 async function publish(){
  if(changing||publishing||scanning||peer)return;
  if(!$('endpoint').value)return scan();
@@ -185,7 +191,10 @@ async function publish(){
  track().contentHint='detail';
  const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:12_000_000}]});
  try{await sender.setParameters({...sender.getParameters(),degradationPreference:'maintain-resolution'});}catch{}
- pc.onconnectionstatechange=()=>{if(peer===pc)streamStatus('WebRTC: '+pc.connectionState);};
+ pc.onconnectionstatechange=()=>{
+  if(peer!==pc)return;
+  if(pc.connectionState==='failed')unreachable(pc);else streamStatus('WebRTC: '+pc.connectionState);
+ };
  await pc.setLocalDescription(await pc.createOffer());
  await new Promise((resolve,reject)=>{
   if(pc.iceGatheringState==='complete'){resolve();return;}
@@ -203,6 +212,7 @@ async function publish(){
  await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
  if(!temporary(endpoint))try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
  streamStatus('WebRTC: '+pc.connectionState);
+ setTimeout(()=>{if(pc.connectionState!=='connected')unreachable(pc);},12000);
  }catch(e){
   await disconnect();
   if(endpoint&&temporary(endpoint)){$('endpoint').value='';streamStatus(e.message+' Press Publish to scan the QR code again.');}
