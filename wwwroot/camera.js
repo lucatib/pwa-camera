@@ -4,6 +4,21 @@ const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
 const status=message=>{$('status').textContent=message};
 const streamStatus=message=>{$('streamStatus').textContent=message};
+const phases=navigator.language.startsWith('it')?{
+ scan:'Inquadra il QR code\nche vedi sullo schermo del computer',
+ connecting:'QR letto. Mi collego al computer…',
+ live:'● IN DIRETTA sul computer\nOra inquadra la scheda',
+ unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi premi Publish.'
+}:{
+ scan:'Point at the QR code\nshown on the computer screen',
+ connecting:'QR code read. Connecting to the computer…',
+ live:'● LIVE on the computer\nNow frame the board',
+ unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then press Publish.'
+};
+function phase(name){
+ $('phase').textContent=phases[name]??'';$('phase').hidden=!name;
+ document.querySelector('.camera-app').dataset.phase=name??'';
+}
 function buttons(){
  const active=track()?.readyState==='live';
  $('start').disabled=active||changing;
@@ -149,7 +164,7 @@ async function scan(){
  if(changing||publishing||scanning||peer)return;
  if(track()?.readyState!=='live')await openCamera();
  if(track()?.readyState!=='live')return;
- scanning=true;buttons();streamStatus('Point the camera at the QR code shown by KiCad MCP.');
+ scanning=true;buttons();phase('scan');streamStatus('Looking for the QR code shown by KiCad MCP…');
  let endpoint;
  try{
   const read=await qrReader();const video=$('preview');
@@ -160,19 +175,19 @@ async function scan(){
   }
   if(!scanning)endpoint=undefined;
  }catch(e){streamStatus(e.message)}
- finally{scanning=false;buttons()}
+ finally{scanning=false;phase();buttons()}
  if(endpoint){$('endpoint').value=endpoint;await publish();}
 }
 async function disconnect(){
  const old=peer;peer=undefined;old?.close();
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
- streamStatus('Disconnected.');buttons();
+ phase();streamStatus('Disconnected.');buttons();
 }
 // The receiver answered over the internet, but the video goes to it over the local network.
 async function unreachable(pc){
  if(peer!==pc)return;
  await disconnect();
- streamStatus('The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then press Publish.');
+ phase('unreachable');
 }
 async function publish(){
  if(changing||publishing||scanning||peer)return;
@@ -181,19 +196,21 @@ async function publish(){
   await openCamera();
   if(track()?.readyState!=='live'||publishing||peer)return;
  }
- publishing=true;buttons();streamStatus('Connecting…');
+ publishing=true;buttons();phase('connecting');streamStatus('Connecting…');
  let endpoint;
  try{
  endpoint=new URL($('endpoint').value);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
- // Component markings need every pixel: under load drop frames, not resolution.
+ // Component markings need every pixel: under load drop frames, not resolution. KiCad MCP looks at 5
+ // frames a second; sending few more leaves the Wi-Fi room, as a lost packet spoils the picture.
  track().contentHint='detail';
- const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:12_000_000}]});
+ const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:8_000_000,maxFramerate:10}]});
  try{await sender.setParameters({...sender.getParameters(),degradationPreference:'maintain-resolution'});}catch{}
  pc.onconnectionstatechange=()=>{
   if(peer!==pc)return;
-  if(pc.connectionState==='failed')unreachable(pc);else streamStatus('WebRTC: '+pc.connectionState);
+  if(pc.connectionState==='failed')unreachable(pc);
+  else{phase(pc.connectionState==='connected'?'live':'connecting');streamStatus('WebRTC: '+pc.connectionState);}
  };
  await pc.setLocalDescription(await pc.createOffer());
  await new Promise((resolve,reject)=>{
