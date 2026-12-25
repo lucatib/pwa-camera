@@ -1,4 +1,4 @@
-let stream, peer, sessionUrl, publishing=false, changing=false, alive=true;
+let stream, peer, sessionUrl, publishing=false, changing=false, scanning=false, alive=true;
 const $=id=>document.getElementById(id);
 const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
@@ -10,7 +10,7 @@ function buttons(){
  $('stop').disabled=!active||changing||publishing;
  $('camera').disabled=!active||changing||publishing||!!peer;
  $('snapshot').disabled=!active;
- $('publish').disabled=changing||publishing||!!peer;
+ $('publish').disabled=$('scan').disabled=changing||publishing||scanning||!!peer;
  $('disconnect').disabled=!peer||publishing;
 }
 function diagnostic(){
@@ -117,20 +117,64 @@ function snapshot(){
  const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0);
  canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
 }
+async function qrReader(){
+ if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
+  const detector=new BarcodeDetector({formats:['qr_code']});
+  return async video=>(await detector.detect(video)).map(code=>code.rawValue);
+ }
+ // Safari has no BarcodeDetector.
+ if(!window.jsQR)await new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='lib/jsqr/jsQR.js';
+  script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('The QR code reader could not be loaded.'));};
+  document.head.append(script);
+ });
+ const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d',{willReadFrequently:true});
+ return async video=>{
+  const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+  canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const code=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{inversionAttempts:'dontInvert'});
+  return code?[code.data]:[];
+ };
+}
+function whipEndpoint(text){
+ try{
+  const endpoint=new URL(new URLSearchParams(new URL(text).hash.slice(1)).get('whip'));
+  return endpoint.protocol==='https:'?endpoint.href:undefined;
+ }catch{}
+}
+async function scan(){
+ if(changing||publishing||scanning||peer)return;
+ if(track()?.readyState!=='live')await openCamera();
+ if(track()?.readyState!=='live')return;
+ scanning=true;buttons();streamStatus('Point the camera at the QR code shown by KiCad MCP.');
+ let endpoint;
+ try{
+  const read=await qrReader();const video=$('preview');
+  while(scanning&&(changing||track()?.readyState==='live')){
+   if(!changing&&video.videoWidth)endpoint=(await read(video)).map(whipEndpoint).find(Boolean);
+   if(endpoint)break;
+   await new Promise(resolve=>setTimeout(resolve,200));
+  }
+  if(!scanning)endpoint=undefined;
+ }catch(e){streamStatus(e.message)}
+ finally{scanning=false;buttons()}
+ if(endpoint){$('endpoint').value=endpoint;await publish();}
+}
 async function disconnect(){
  const old=peer;peer=undefined;old?.close();
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
  streamStatus('Disconnected.');buttons();
 }
 async function publish(){
- if(changing||publishing||peer)return;
+ if(changing||publishing||scanning||peer)return;
+ if(!$('endpoint').value)return scan();
  if(track()?.readyState!=='live'){
   await openCamera();
   if(track()?.readyState!=='live'||publishing||peer)return;
  }
  publishing=true;buttons();streamStatus('Connecting…');
  try{
- if(!$('endpoint').value)throw Error('Enter the WHIP endpoint in Settings.');
  const endpoint=new URL($('endpoint').value);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
@@ -157,6 +201,7 @@ async function publish(){
  finally{publishing=false;buttons()}
 }
 async function stop(){
+ scanning=false;
  await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('Camera stopped.');buttons();
 }
 export function initialize(){
@@ -168,6 +213,6 @@ export function initialize(){
  }
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
- $('publish').onclick=publish;$('disconnect').onclick=disconnect;buttons();
+ $('publish').onclick=publish;$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
 }
 export async function dispose(){alive=false;await stop();}

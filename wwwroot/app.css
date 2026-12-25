@@ -82,7 +82,7 @@ button, select, input[type=url] {
 
 button { cursor: pointer; min-height: 44px; }
 button:disabled { opacity: .48; cursor: default; }
-#publish:disabled, #start:disabled, #snapshot:disabled, #stop:disabled { display: none; }
+#publish:disabled, #scan:disabled, #start:disabled, #snapshot:disabled, #stop:disabled { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button { flex: 1 1 auto; }
 #status, #streamStatus { font-size: .85rem; overflow-wrap: anywhere; }
