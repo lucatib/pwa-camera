@@ -35,13 +35,15 @@ Serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate truste
 
 ## Streaming
 
-Enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server. The prototype uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
+With KiCad MCP, press **Publish** or **Scan QR** and point the phone at the QR code it shows. It opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type; the video goes straight to the computer over the local network.
+
+For any other receiver, enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server. The prototype uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
 
 Do not expose an unauthenticated receiver to the public internet. The prototype is intended for a trusted laboratory network; authentication and TURN configuration are not implemented yet.
 
 ## MCP integration
 
-The intended architecture keeps the existing Any Camera source independent of the new WebRTC source. Both will feed the same server-side frame processing and component recognition pipeline. The MCP adapter, OpenCV processing and OCR are not included in this initial version.
+The intended architecture keeps the existing Any Camera source independent of the new WebRTC source. Both will feed the same server-side frame processing and component recognition pipeline. KiCad MCP receives and processes the video; this app only sends it.
 
 ## Mobile verification checklist
 

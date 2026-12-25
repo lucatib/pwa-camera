@@ -137,6 +137,8 @@ async function qrReader(){
   return code?[code.data]:[];
  };
 }
+// KiCad MCP opens a new address of this kind for each scan, so an old one is not worth keeping.
+const temporary=endpoint=>endpoint.hostname.endsWith('.trycloudflare.com');
 function whipEndpoint(text){
  try{
   const endpoint=new URL(new URLSearchParams(new URL(text).hash.slice(1)).get('whip'));
@@ -174,11 +176,15 @@ async function publish(){
   if(track()?.readyState!=='live'||publishing||peer)return;
  }
  publishing=true;buttons();streamStatus('Connecting…');
+ let endpoint;
  try{
- const endpoint=new URL($('endpoint').value);
+ endpoint=new URL($('endpoint').value);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
- pc.addTransceiver(track(),{direction:'sendonly',streams:[stream]});
+ // Component markings need every pixel: under load drop frames, not resolution.
+ track().contentHint='detail';
+ const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:12_000_000}]});
+ try{await sender.setParameters({...sender.getParameters(),degradationPreference:'maintain-resolution'});}catch{}
  pc.onconnectionstatechange=()=>{if(peer===pc)streamStatus('WebRTC: '+pc.connectionState);};
  await pc.setLocalDescription(await pc.createOffer());
  await new Promise((resolve,reject)=>{
@@ -195,9 +201,13 @@ async function publish(){
   sessionUrl=resource.href;
  }
  await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
- try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
+ if(!temporary(endpoint))try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
  streamStatus('WebRTC: '+pc.connectionState);
- }catch(e){await disconnect();streamStatus(e.message)}
+ }catch(e){
+  await disconnect();
+  if(endpoint&&temporary(endpoint)){$('endpoint').value='';streamStatus(e.message+' Press Publish to scan the QR code again.');}
+  else streamStatus(e.message);
+ }
  finally{publishing=false;buttons()}
 }
 async function stop(){
