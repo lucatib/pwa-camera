@@ -26,8 +26,48 @@ async function setControl(key,value){
  diagnostic();
  }catch(e){status(e.message)}
 }
+function bindZoom(input, output, cameraTrack) {
+ let pending, applying = false;
+ const display = value => { output.value = value + '×'; };
+ display(input.value);
+ input.oninput = async () => {
+  pending = input.valueAsNumber;
+  display(input.value);
+  if (applying) return;
+  applying = true;
+  try {
+   while (pending !== undefined && track() === cameraTrack && input.isConnected) {
+    const requested = pending;
+    pending = undefined;
+    try {
+     await cameraTrack.applyConstraints({advanced: [{zoom: requested}]});
+     if (track() !== cameraTrack || !input.isConnected) return;
+     const actual = cameraTrack.getSettings().zoom;
+     if (pending === undefined && actual !== undefined) {
+      input.value = actual;
+      display(actual);
+     }
+     diagnostic();
+    } catch (error) {
+     if (track() !== cameraTrack || !input.isConnected) return;
+     if (pending === undefined) {
+      const actual = cameraTrack.getSettings().zoom;
+      if (actual !== undefined) {
+       input.value = actual;
+       display(actual);
+      }
+      status(error.message);
+     }
+    }
+   }
+  } finally {
+   applying = false;
+  }
+ };
+}
 function controls(){
  const root=$('controls'); root.replaceChildren();
+ const zoomRoot=$('zoom-control'); zoomRoot.replaceChildren();
  const t=track(); const caps=t?.getCapabilities?.()??{}; const settings=t?.getSettings()??{};
  for(const [key,title] of Object.entries({zoom:'Zoom',focusMode:'Focus mode',focusDistance:'Focus distance',exposureMode:'Exposure mode',exposureCompensation:'Exposure compensation',torch:'Torch'})){
  const cap=caps[key]; if(cap===undefined)continue;
@@ -41,6 +81,13 @@ function controls(){
  }else if(typeof cap==='object'&&Number.isFinite(cap.min)&&Number.isFinite(cap.max)&&cap.max>cap.min){
  input=document.createElement('input');input.type='range';input.min=cap.min;input.max=cap.max;input.step=cap.step||'any';input.value=settings[key]??cap.min;
  }else continue;
+ if(key==='zoom'){
+  const output=document.createElement('output');
+  label.append(' ', output, input);
+  zoomRoot.append(label);
+  bindZoom(input, output, t);
+  continue;
+ }
  input.onchange=()=>setControl(key,input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value);
  label.append(input);root.append(label);
  }
