@@ -1,0 +1,62 @@
+# PWA Camera
+
+A browser-based laboratory camera for inspecting printed circuit boards, reading component markings and streaming video to external analysis tools.
+
+Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
+
+## Current prototype
+
+- Select any camera lens exposed by the browser, including an ultra-wide or macro-capable lens when available.
+- Live preview with capability-based zoom, focus, exposure and torch controls.
+- Grayscale and high-contrast preview filters.
+- Capture an unfiltered PNG at the current video resolution.
+- Send video without audio using WebRTC and a WHIP-compatible receiver.
+- View camera settings and capabilities for device diagnostics.
+
+Camera access requires HTTPS (or localhost). Camera behavior varies by device and browser. Preview filters do not alter captured images or the transmitted video.
+
+## Getting started
+
+Install the .NET 10 SDK.
+
+```sh
+dotnet restore
+dotnet run --urls https://localhost:5001
+```
+
+For mobile testing, publish the application:
+
+```sh
+dotnet publish -c Release
+```
+
+Serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate trusted by the phone. Open the URL in Safari on iOS or Chrome on Android, select **Start camera**, and grant camera permission.
+
+## Streaming
+
+Enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server. The prototype uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
+
+Do not expose an unauthenticated receiver to the public internet. The prototype is intended for a trusted laboratory network; authentication and TURN configuration are not implemented yet.
+
+## MCP integration
+
+The intended architecture keeps the existing Any Camera source independent of the new WebRTC source. Both will feed the same server-side frame processing and component recognition pipeline. The MCP adapter, OpenCV processing and OCR are not included in this initial version.
+
+## Mobile verification checklist
+
+Test independently on iOS Safari and Android Chrome:
+
+- Camera permission, lens selection and rear-camera macro focus.
+- Zoom, focus distance, exposure and torch where reported by the browser.
+- Actual resolution, frame rate, preview filters and PNG capture.
+- WHIP publishing and disconnect against a configured receiver.
+
+## Roadmap
+
+- Full-resolution still photography and optional filtered output.
+- Authenticated streaming and configurable STUN/TURN.
+- MCP commands, frame acquisition and component recognition.
+- Complete PWA installation support with icons and offline application caching.
+- Automated builds and device testing.
+
+No camera or streaming session starts automatically.
