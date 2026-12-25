@@ -60,3 +60,7 @@ Test independently on iOS Safari and Android Chrome:
 - Automated builds and device testing.
 
 No camera or streaming session starts automatically.
+
+## License
+
+PWA Camera is released under the [MIT License](LICENSE).
