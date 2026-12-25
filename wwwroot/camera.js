@@ -130,6 +130,7 @@ async function publish(){
  }
  publishing=true;buttons();streamStatus('Connecting…');
  try{
+ if(!$('endpoint').value)throw Error('Enter the WHIP endpoint in Settings.');
  const endpoint=new URL($('endpoint').value);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
