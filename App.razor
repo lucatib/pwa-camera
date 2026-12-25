@@ -8,14 +8,13 @@
   <div class="camera-toolbar">
     <div id="zoom-control"></div>
     <div class="actions">
-      <button id="publish">Publish</button>
-      <button id="scan">Scan QR</button>
       <button id="start">Start camera</button>
+      <button id="scan">Start streaming with QR</button>
       <button id="snapshot" disabled>Capture frame</button>
       <button id="stop" disabled>Stop</button>
     </div>
-    <p id="status" role="status">Start the camera to discover available controls.</p>
-    <p id="streamStatus" role="status">Disconnected.</p>
+    <p id="status" role="status"></p>
+    <p id="streamStatus" role="status"></p>
   </div>
   <details class="camera-settings">
     <summary>Settings</summary>
@@ -26,7 +25,7 @@
       <details><summary>Camera diagnostics</summary><pre id="diagnostics"></pre></details>
       <h2>WebRTC streaming</h2>
       <label>WHIP endpoint (HTTPS)<input id="endpoint" type="url" placeholder="https://server.example/camera/whip" /></label>
-      <div class="actions"><button id="disconnect" disabled>Disconnect</button></div>
+      <div class="actions"><button id="publish">Publish</button><button id="disconnect" disabled>Disconnect</button></div>
     </div>
   </details>
 </main>

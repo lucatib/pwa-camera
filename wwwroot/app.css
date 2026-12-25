@@ -68,7 +68,7 @@ body, p, h2 { margin: 0; }
 }
 #phase[hidden] { display: none; }
 [data-phase=scan] #phase { font-size: 1.35rem; background: #fff; color: #080b0f; }
-[data-phase=unreachable] #phase { background: #9a3412; }
+[data-phase=unreachable] #phase, [data-phase=expired] #phase { background: #9a3412; }
 [data-phase=live] #phase { background: #0b7a3b; }
 #target { display: none; }
 [data-phase=scan] #target {
@@ -132,6 +132,8 @@ button:disabled { opacity: .48; cursor: default; }
 #publish:disabled, #scan:disabled, #start:disabled, #snapshot:disabled, #stop:disabled { display: none; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button { flex: 1 1 auto; }
+#start, #scan { flex-basis: 100%; min-height: 60px; font-size: 1.15rem; font-weight: 600; }
+#status:empty, #streamStatus:empty { display: none; }
 #status, #streamStatus { font-size: .85rem; overflow-wrap: anywhere; }
 h2 { font-size: 1rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }

@@ -1,4 +1,4 @@
-let stream, peer, sessionUrl, publishing=false, changing=false, scanning=false, alive=true;
+let stream, peer, sessionUrl, scanned, publishing=false, changing=false, scanning=false, alive=true;
 const $=id=>document.getElementById(id);
 const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
@@ -8,12 +8,14 @@ const phases=navigator.language.startsWith('it')?{
  scan:'Inquadra il QR code\nche vedi sullo schermo del computer',
  connecting:'QR letto. Mi collego al computer…',
  live:'● IN DIRETTA sul computer\nOra inquadra la scheda',
- unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi premi Publish.'
+ unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi riprova.',
+ expired:'Il computer non risponde. Fai partire una nuova scansione e inquadra il nuovo QR code.'
 }:{
  scan:'Point at the QR code\nshown on the computer screen',
  connecting:'QR code read. Connecting to the computer…',
  live:'● LIVE on the computer\nNow frame the board',
- unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then press Publish.'
+ unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then try again.',
+ expired:'The computer does not answer. Start a new scan there and point at its new QR code.'
 };
 function phase(name){
  $('phase').textContent=phases[name]??'';$('phase').hidden=!name;
@@ -25,7 +27,8 @@ function buttons(){
  $('stop').disabled=!active||changing||publishing;
  $('camera').disabled=!active||changing||publishing||!!peer;
  $('snapshot').disabled=!active;
- $('publish').disabled=$('scan').disabled=changing||publishing||scanning||!!peer;
+ $('scan').disabled=active||changing;
+ $('publish').disabled=changing||publishing||scanning||!!peer;
  $('disconnect').disabled=!peer||publishing;
 }
 function diagnostic(){
@@ -122,7 +125,7 @@ async function openCamera(id){
  const cameras=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
  $('camera').replaceChildren();cameras.forEach((d,i)=>$('camera').add(new Option(d.label||'Camera '+(i+1),d.deviceId)));
  $('camera').value=track().getSettings().deviceId??'';
- controls();status(track().label||'Camera active.');
+ controls();status('');
  }catch(e){stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status(e.message)}
  finally{changing=false;buttons()}
 }
@@ -152,8 +155,6 @@ async function qrReader(){
   return code?[code.data]:[];
  };
 }
-// KiCad MCP opens a new address of this kind for each scan, so an old one is not worth keeping.
-const temporary=endpoint=>endpoint.hostname.endsWith('.trycloudflare.com');
 function whipEndpoint(text){
  try{
   const endpoint=new URL(new URLSearchParams(new URL(text).hash.slice(1)).get('whip'));
@@ -162,9 +163,10 @@ function whipEndpoint(text){
 }
 async function scan(){
  if(changing||publishing||scanning||peer)return;
+ if(scanned)return publish(scanned);
  if(track()?.readyState!=='live')await openCamera();
  if(track()?.readyState!=='live')return;
- scanning=true;buttons();phase('scan');streamStatus('Looking for the QR code shown by KiCad MCP…');
+ scanning=true;buttons();phase('scan');streamStatus('');
  let endpoint;
  try{
   const read=await qrReader();const video=$('preview');
@@ -174,32 +176,31 @@ async function scan(){
    await new Promise(resolve=>setTimeout(resolve,200));
   }
   if(!scanning)endpoint=undefined;
- }catch(e){streamStatus(e.message)}
+ }catch(e){await stop();streamStatus(e.message)}
  finally{scanning=false;phase();buttons()}
- if(endpoint){$('endpoint').value=endpoint;await publish();}
+ if(endpoint){scanned=endpoint;await publish(endpoint);}
 }
 async function disconnect(){
  const old=peer;peer=undefined;old?.close();
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
- phase();streamStatus('Disconnected.');buttons();
+ phase();streamStatus('');buttons();
 }
 // The receiver answered over the internet, but the video goes to it over the local network.
 async function unreachable(pc){
  if(peer!==pc)return;
- await disconnect();
+ const retry=scanned;await stop();scanned=retry;
  phase('unreachable');
 }
-async function publish(){
+async function publish(address=$('endpoint').value){
  if(changing||publishing||scanning||peer)return;
- if(!$('endpoint').value)return scan();
  if(track()?.readyState!=='live'){
   await openCamera();
   if(track()?.readyState!=='live'||publishing||peer)return;
  }
- publishing=true;buttons();phase('connecting');streamStatus('Connecting…');
+ publishing=true;buttons();phase('connecting');streamStatus('');
  let endpoint;
  try{
- endpoint=new URL($('endpoint').value);
+ endpoint=new URL(address);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
  // Component markings need every pixel: under load drop frames, not resolution. KiCad MCP looks at 5
@@ -210,7 +211,7 @@ async function publish(){
  pc.onconnectionstatechange=()=>{
   if(peer!==pc)return;
   if(pc.connectionState==='failed')unreachable(pc);
-  else{phase(pc.connectionState==='connected'?'live':'connecting');streamStatus('WebRTC: '+pc.connectionState);}
+  else phase(pc.connectionState==='connected'?'live':'connecting');
  };
  await pc.setLocalDescription(await pc.createOffer());
  await new Promise((resolve,reject)=>{
@@ -227,29 +228,24 @@ async function publish(){
   sessionUrl=resource.href;
  }
  await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
- if(!temporary(endpoint))try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
- streamStatus('WebRTC: '+pc.connectionState);
+ if(address!==scanned)try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
  setTimeout(()=>{if(pc.connectionState!=='connected')unreachable(pc);},12000);
  }catch(e){
-  await disconnect();
-  if(endpoint&&temporary(endpoint)){$('endpoint').value='';streamStatus(e.message+' Press Publish to scan the QR code again.');}
-  else streamStatus(e.message);
+  const qr=address===scanned;await stop();
+  if(qr)phase('expired');
+  streamStatus(e.message);
  }
  finally{publishing=false;buttons()}
 }
 async function stop(){
- scanning=false;
- await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('Camera stopped.');buttons();
+ scanning=false;scanned=undefined;
+ await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('');buttons();
 }
 export function initialize(){
- const suppliedEndpoint=new URLSearchParams(location.hash.slice(1)).get('whip');
- if(suppliedEndpoint){
-  $('endpoint').value=suppliedEndpoint;
- }else{
-  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
- }
+ scanned=whipEndpoint(location.href);
+ try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
- $('publish').onclick=publish;$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
+ $('publish').onclick=()=>publish();$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
 }
 export async function dispose(){alive=false;await stop();}
