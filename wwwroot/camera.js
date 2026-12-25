@@ -1,5 +1,6 @@
 let stream, peer, sessionUrl, publishing=false, changing=false, alive=true;
 const $=id=>document.getElementById(id);
+const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
 const status=message=>{$('status').textContent=message};
 const streamStatus=message=>{$('streamStatus').textContent=message};
@@ -9,7 +10,7 @@ function buttons(){
  $('stop').disabled=!active||changing||publishing;
  $('camera').disabled=!active||changing||publishing||!!peer;
  $('snapshot').disabled=!active;
- $('publish').disabled=!active||changing||publishing||!!peer;
+ $('publish').disabled=changing||publishing||!!peer;
  $('disconnect').disabled=!peer||publishing;
 }
 function diagnostic(){
@@ -122,7 +123,11 @@ async function disconnect(){
  streamStatus('Disconnected.');buttons();
 }
 async function publish(){
- if(changing||publishing||peer||track()?.readyState!=='live')return;
+ if(changing||publishing||peer)return;
+ if(track()?.readyState!=='live'){
+  await openCamera();
+  if(track()?.readyState!=='live'||publishing||peer)return;
+ }
  publishing=true;buttons();streamStatus('Connecting…');
  try{
  const endpoint=new URL($('endpoint').value);
@@ -145,6 +150,7 @@ async function publish(){
   sessionUrl=resource.href;
  }
  await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
+ try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
  streamStatus('WebRTC: '+pc.connectionState);
  }catch(e){await disconnect();streamStatus(e.message)}
  finally{publishing=false;buttons()}
@@ -153,6 +159,12 @@ async function stop(){
  await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('Camera stopped.');buttons();
 }
 export function initialize(){
+ const suppliedEndpoint=new URLSearchParams(location.hash.slice(1)).get('whip');
+ if(suppliedEndpoint){
+  $('endpoint').value=suppliedEndpoint;
+ }else{
+  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
+ }
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
  $('publish').onclick=publish;$('disconnect').onclick=disconnect;buttons();
