@@ -11,6 +11,7 @@ Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
 - Grayscale and high-contrast preview filters.
 - Capture an unfiltered PNG at the current video resolution.
 - Send video without audio using WebRTC and a WHIP-compatible receiver.
+- Scan the QR code shown by [KiCad MCP](https://github.com/lucatib/kicad-mcp) to set the receiver and start streaming.
 - View camera settings and capabilities for device diagnostics.
 
 Camera access requires HTTPS (or localhost). Camera behavior varies by device and browser. Preview filters do not alter captured images or the transmitted video.
@@ -63,4 +64,4 @@ No camera or streaming session starts automatically.
 
 ## License
 
-PWA Camera is released under the [MIT License](LICENSE).
+PWA Camera is released under the [MIT License](LICENSE). It includes [jsQR](https://github.com/cozmo/jsQR) 1.4.0, under the [Apache License 2.0](wwwroot/lib/jsqr/LICENSE).
