@@ -29,7 +29,7 @@ function buttons(){
  $('stop').disabled=!active||changing||publishing;
  $('camera').disabled=!active||changing||publishing||!!peer;
  $('snapshot').disabled=!active;
- $('scan').disabled=active||changing;
+ $('scan').disabled=$('stream').disabled=active||changing;
  $('publish').disabled=changing||publishing||scanning||!!peer;
  $('disconnect').disabled=!peer||publishing;
 }
@@ -248,11 +248,17 @@ async function stop(){
  scanning=false;scanned=undefined;
  await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('');buttons();
 }
+function openEndpoint(){
+ document.querySelector('.camera-settings').open=true;
+ $('endpoint').scrollIntoView({block:'center'});$('endpoint').focus();
+}
 export function initialize(){
  scanned=linked=whipEndpoint(location.href);
  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
- $('publish').onclick=()=>publish();$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
+ $('stream').onclick=openEndpoint;
+ // The progress and any error show on the main screen, which the settings cover.
+ $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
 }
 export async function dispose(){alive=false;await stop();}

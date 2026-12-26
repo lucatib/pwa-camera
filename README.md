@@ -35,9 +35,9 @@ Serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate truste
 
 ## Streaming
 
-With KiCad MCP, press **Start streaming with QR** and point the phone at the QR code it shows. It opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type; the video goes straight to the computer over the local network.
+With KiCad MCP, press **Start with QR** and point the phone at the QR code it shows. It opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type; the video goes straight to the computer over the local network.
 
-For any other receiver, enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server, in **Settings** and press **Publish** there. The prototype uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
+For any other receiver, press **Start streaming**: it opens **Settings** at the address. Enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server, and press **Publish**. The prototype uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
 
 Do not expose an unauthenticated receiver to the public internet. The prototype is intended for a trusted laboratory network; authentication and TURN configuration are not implemented yet.
 
