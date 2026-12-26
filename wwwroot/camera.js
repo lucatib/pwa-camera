@@ -1,18 +1,16 @@
-let stream, peer, sessionUrl, scanned, linked, publishing=false, changing=false, scanning=false, alive=true;
+let stream, peer, sessionUrl, scanned, publishing=false, changing=false, scanning=false, alive=true;
 const $=id=>document.getElementById(id);
 const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
 const status=message=>{$('status').textContent=message};
 const streamStatus=message=>{$('streamStatus').textContent=message};
 const phases=navigator.language.startsWith('it')?{
- confirm:host=>'Il link che hai aperto chiede di inviare il video a '+host+'. Continuare solo se il link viene dal tuo computer.',
  scan:'Inquadra il QR code\nche vedi sullo schermo del computer',
  connecting:'QR letto. Mi collego al computer…',
  live:'● IN DIRETTA sul computer\nOra inquadra la scheda',
  unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi riprova.',
  expired:'Il computer non risponde. Fai partire una nuova scansione e inquadra il nuovo QR code.'
 }:{
- confirm:host=>'The link you opened asks to send the video to '+host+'. Continue only if the link comes from your computer.',
  scan:'Point at the QR code\nshown on the computer screen',
  connecting:'QR code read. Connecting to the computer…',
  live:'● LIVE on the computer\nNow frame the board',
@@ -165,11 +163,6 @@ function whipEndpoint(text){
 }
 async function scan(){
  if(changing||publishing||scanning||peer)return;
- // An address that came with the page's link was not read by this camera: anyone can make such a link.
- if(scanned&&scanned===linked){
-  if(!confirm(phases.confirm(new URL(linked).host))){scanned=linked=undefined;return;}
-  linked=undefined;
- }
  if(scanned)return publish(scanned);
  if(track()?.readyState!=='live')await openCamera();
  if(track()?.readyState!=='live')return;
@@ -249,7 +242,7 @@ async function stop(){
  await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('');buttons();
 }
 export function initialize(){
- scanned=linked=whipEndpoint(location.href);
+ scanned=whipEndpoint(location.href);
  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
