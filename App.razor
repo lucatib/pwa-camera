@@ -1,7 +1,9 @@
+@using System.Reflection
 @using Microsoft.JSInterop
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 <main class="camera-app">
+  <span id="version">v@(Version)</span>
   <video id="preview" autoplay playsinline muted></video>
   <p id="phase" role="status" hidden></p>
   <div id="target" aria-hidden="true"></div>
@@ -30,10 +32,12 @@
   </details>
 </main>
 @code {
+    // Set by the deploy workflow; the SDK appends "+commit", which is left out.
+    private static readonly string Version = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
     private IJSObjectReference? module;
     protected override async Task OnAfterRenderAsync(bool firstRender) {
         if(firstRender) {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./camera.js");
+            module = await JS.InvokeAsync<IJSObjectReference>("import", $"./camera.js?v={Version}");
             await module.InvokeVoidAsync("initialize");
         }
     }
