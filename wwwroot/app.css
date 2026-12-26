@@ -137,3 +137,9 @@ button:disabled { opacity: .48; cursor: default; }
 #status, #streamStatus { font-size: .85rem; overflow-wrap: anywhere; }
 h2 { font-size: 1rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
+/* A thumb large enough for a finger. */
+#zoom-control input[type=range] { -webkit-appearance: none; appearance: none; height: 44px; background: transparent; }
+#zoom-control input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #53687a; }
+#zoom-control input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -13px; border-radius: 50%; border: 3px solid #fff; background: #69d7f0; }
+#zoom-control input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: #53687a; }
+#zoom-control input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fff; background: #69d7f0; }
