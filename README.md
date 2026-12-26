@@ -2,6 +2,8 @@
 
 **[Open the app](https://lucatib.github.io/pwa-camera/)**
 
+<img src="docs/screenshot.jpg" width="280" alt="The app framing a printed circuit board, with the zoom slider and the Capture frame and Stop buttons">
+
 A browser-based laboratory camera for inspecting printed circuit boards, reading component markings and streaming video to external analysis tools.
 
 Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
