@@ -291,6 +291,12 @@ function openEndpoint(){
 // smaller height as the page never scrolls: measure again.
 function fit(){document.documentElement.style.setProperty('--screen-height',innerHeight+'px');}
 const fitEvents=[[window,'resize'],[window,'orientationchange'],[window,'pageshow'],[document,'visibilitychange'],...(window.visualViewport?[[visualViewport,'resize']]:[])];
+// On iOS only turning the phone cures that: make WebKit work the viewport out again, as turning it does.
+let viewportContent;
+function unstick(){for(const ms of [300,1500])setTimeout(()=>{
+ const meta=document.querySelector('meta[name=viewport]'),video=$('preview');if(!meta||!video)return;
+ viewportContent??=meta.content;meta.content=viewportContent.replaceAll('-scale=1,','-scale=1.001,');video.style.height='99.9%';
+ setTimeout(()=>{meta.content=viewportContent;video.style.height='';scrollTo(0,0);fit();},100);},ms);}
 function refit(){fit();for(const ms of [100,400,1000,2500])setTimeout(fit,ms);}
 // The link in KiCad MCP's QR code carries the address: opening it is enough to start, after a confirmation.
 async function openLink(){
@@ -307,7 +313,7 @@ export function initialize(){
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
- for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();$('preview').addEventListener('playing',refit);
+ for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();unstick();$('preview').addEventListener('playing',()=>{refit();unstick();});
  addEventListener('hashchange',openLink);openLink();
 }
 export async function dispose(){alive=false;removeEventListener('hashchange',openLink);for(const [target,name] of fitEvents)target.removeEventListener(name,refit);await stop();}
