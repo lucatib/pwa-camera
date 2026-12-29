@@ -287,6 +287,11 @@ function openEndpoint(){
  document.querySelector('.camera-settings').open=true;
  $('endpoint').scrollIntoView({block:'center'});$('endpoint').focus();
 }
+// Opened from a QR code, a phone can lay the page out while its window is still growing, and keep that
+// smaller height as the page never scrolls: measure again.
+function fit(){document.documentElement.style.setProperty('--screen-height',innerHeight+'px');}
+const fitEvents=[[window,'resize'],[window,'orientationchange'],[window,'pageshow'],[document,'visibilitychange'],...(window.visualViewport?[[visualViewport,'resize']]:[])];
+function refit(){fit();for(const ms of [100,400,1000,2500])setTimeout(fit,ms);}
 // The link in KiCad MCP's QR code carries the address: opening it is enough to start, after a confirmation.
 async function openLink(){
  const endpoint=whipEndpoint(location.href);
@@ -302,6 +307,7 @@ export function initialize(){
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
+ for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();$('preview').addEventListener('playing',refit);
  addEventListener('hashchange',openLink);openLink();
 }
-export async function dispose(){alive=false;removeEventListener('hashchange',openLink);await stop();}
+export async function dispose(){alive=false;removeEventListener('hashchange',openLink);for(const [target,name] of fitEvents)target.removeEventListener(name,refit);await stop();}
