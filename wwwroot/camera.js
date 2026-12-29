@@ -8,18 +8,18 @@ const phases=navigator.language.startsWith('it')?{
  confirm:host=>'Il link che hai aperto chiede di inviare il video a '+host+'. Continuare solo se il link viene dal tuo computer.',
  scan:'Inquadra il QR code\nche vedi sullo schermo del computer',
  connecting:'QR letto. Mi collego al computer…',
- live:'● IN DIRETTA sul computer\nOra inquadra la scheda',
+ live:'● IN DIRETTA',
  tunnel:'Il computer è su un\'altra rete.\nMando il video attraverso il tunnel…',
-  liveTunnel:'● IN DIRETTA sul computer, via tunnel\nOra inquadra la scheda',
+  liveTunnel:'● IN DIRETTA · tunnel',
   unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi riprova.',
  expired:'Il computer non risponde. Fai partire una nuova scansione e inquadra il nuovo QR code.'
 }:{
  confirm:host=>'The link you opened asks to send the video to '+host+'. Continue only if the link comes from your computer.',
  scan:'Point at the QR code\nshown on the computer screen',
  connecting:'QR code read. Connecting to the computer…',
- live:'● LIVE on the computer\nNow frame the board',
+ live:'● LIVE',
  tunnel:'The computer is on another network.\nSending the video through the tunnel…',
-  liveTunnel:'● LIVE on the computer, through the tunnel\nNow frame the board',
+  liveTunnel:'● LIVE · tunnel',
   unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then try again.',
  expired:'The computer does not answer. Start a new scan there and point at its new QR code.'
 };

@@ -71,7 +71,6 @@ body, p, h2 { margin: 0; }
 #phase[hidden] { display: none; }
 [data-phase=scan] #phase { font-size: 1.35rem; background: #fff; color: #080b0f; }
 [data-phase=unreachable] #phase, [data-phase=expired] #phase { background: #9a3412; }
-[data-phase^=live] #phase { background: #0b7a3b; }
 [data-phase^=live]::after {
   content: '';
   position: absolute;
@@ -131,6 +130,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 #zoom-control input[type=range]::-moz-range-track { height: 8px; border-radius: 4px; background: #53687a; }
 #zoom-control input[type=range]::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #fff; background: #69d7f0; }
 #version { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); font-size: .75rem; opacity: .75; text-shadow: 0 0 4px #000; pointer-events: none; z-index: 1; }
+/* Live: small, beside the version, off the picture. */
+.camera-app[data-phase^=live] #phase {
+  top: max(14px, env(safe-area-inset-top));
+  left: calc(max(14px, env(safe-area-inset-left)) + 64px);
+  right: auto;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: #0b7a3b;
+  font-size: .75rem;
+}
 /* The phone on its side: the buttons go to the right, off the picture's long side. */
 @media (orientation: landscape) and (max-height: 500px) {
   .camera-toolbar { left: auto; margin: 0; width: 190px; padding: 8px; }
