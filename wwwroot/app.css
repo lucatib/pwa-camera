@@ -71,13 +71,6 @@ body, p, h2 { margin: 0; }
 #phase[hidden] { display: none; }
 [data-phase=scan] #phase { font-size: 1.35rem; background: #fff; color: #080b0f; }
 [data-phase=unreachable] #phase, [data-phase=expired] #phase { background: #9a3412; }
-[data-phase^=live]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 6px solid #22c55e;
-  pointer-events: none;
-}
 /* The computer takes the pictures while it receives the video. */
 [data-phase^=live] #snapshot, [data-phase^=live] #status,
 [data-phase=scan] #snapshot, [data-phase=scan] #status { display: none; }
