@@ -69,23 +69,8 @@ body, p, h2 { margin: 0; }
 #phase[hidden] { display: none; }
 [data-phase=scan] #phase { font-size: 1.35rem; background: #fff; color: #080b0f; }
 [data-phase=unreachable] #phase, [data-phase=expired] #phase { background: #9a3412; }
-[data-phase=live] #phase { background: #0b7a3b; }
-#target { display: none; }
-[data-phase=scan] #target {
-  display: block;
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: min(72vw, 45vh);
-  aspect-ratio: 1;
-  height: fit-content;
-  border: 5px solid #fff;
-  border-radius: 24px;
-  box-shadow: 0 0 0 100vmax #000a;
-  pointer-events: none;
-}
-[data-phase=scan] #phase, [data-phase=scan] .camera-toolbar, [data-phase=scan] .camera-settings { z-index: 1; }
-[data-phase=live]::after {
+[data-phase^=live] #phase { background: #0b7a3b; }
+[data-phase^=live]::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -93,7 +78,7 @@ body, p, h2 { margin: 0; }
   pointer-events: none;
 }
 /* The computer takes the pictures while it receives the video. */
-[data-phase=live] #snapshot, [data-phase=live] #status,
+[data-phase^=live] #snapshot, [data-phase^=live] #status,
 [data-phase=scan] #snapshot, [data-phase=scan] #status { display: none; }
 
 summary { cursor: pointer; }
