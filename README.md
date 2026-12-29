@@ -15,7 +15,7 @@ Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
 - Grayscale and high-contrast preview filters.
 - Capture an unfiltered PNG at the current video resolution.
 - Send video without audio using WebRTC and a WHIP-compatible receiver.
-- Scan the QR code shown by [KiCad MCP](https://github.com/lucatib/kicad-mcp) to set the receiver and start streaming.
+- Open the link in the QR code shown by [KiCad MCP](https://github.com/lucatib/kicad-mcp) to start streaming to it, also from another network.
 - View camera settings and capabilities for device diagnostics.
 
 Camera access requires HTTPS (or localhost). Camera behavior varies by device and browser. Preview filters do not alter captured images or the transmitted video.
@@ -39,7 +39,7 @@ Serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate truste
 
 ## Streaming
 
-With KiCad MCP, press **Start with QR** and point the phone at the QR code it shows. It opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type; the video goes straight to the computer over the local network.
+With KiCad MCP, scan the QR code it shows with the phone's own camera and open the link: after you confirm the address, streaming starts by itself. With the app already open, **Start with QR** reads the same code. KiCad MCP opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type. On the same network the video goes straight to the computer; otherwise, as on mobile data, the app sends JPEG frames through that HTTPS address, up to 5 a second.
 
 For any other receiver, press **Start streaming**: it opens **Settings** at the address. Enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server, and press **Publish**. The app uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
 
@@ -66,7 +66,7 @@ Test independently on iOS Safari and Android Chrome:
 - Complete PWA installation support with icons and offline application caching.
 - Automated builds and device testing.
 
-No camera or streaming session starts automatically.
+The camera starts by itself only from a link with a receiver address, after you confirm it.
 
 ## License
 

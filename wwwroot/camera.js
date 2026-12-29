@@ -1,4 +1,4 @@
-let stream, peer, sessionUrl, scanned, linked, publishing=false, changing=false, scanning=false, alive=true;
+let stream, peer, tunnel, sessionUrl, scanned, linked, publishing=false, changing=false, scanning=false, alive=true;
 const $=id=>document.getElementById(id);
 const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
@@ -9,14 +9,18 @@ const phases=navigator.language.startsWith('it')?{
  scan:'Inquadra il QR code\nche vedi sullo schermo del computer',
  connecting:'QR letto. Mi collego al computer…',
  live:'● IN DIRETTA sul computer\nOra inquadra la scheda',
- unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi riprova.',
+ tunnel:'Il computer è su un\'altra rete.\nMando il video attraverso il tunnel…',
+  liveTunnel:'● IN DIRETTA sul computer, via tunnel\nOra inquadra la scheda',
+  unreachable:'Il video non arriva al computer. Collega il telefono alla stessa Wi-Fi del computer, spegni dati mobili e VPN, poi riprova.',
  expired:'Il computer non risponde. Fai partire una nuova scansione e inquadra il nuovo QR code.'
 }:{
  confirm:host=>'The link you opened asks to send the video to '+host+'. Continue only if the link comes from your computer.',
  scan:'Point at the QR code\nshown on the computer screen',
  connecting:'QR code read. Connecting to the computer…',
  live:'● LIVE on the computer\nNow frame the board',
- unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then try again.',
+ tunnel:'The computer is on another network.\nSending the video through the tunnel…',
+  liveTunnel:'● LIVE on the computer, through the tunnel\nNow frame the board',
+  unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then try again.',
  expired:'The computer does not answer. Start a new scan there and point at its new QR code.'
 };
 function phase(name){
@@ -27,11 +31,11 @@ function buttons(){
  const active=track()?.readyState==='live';
  $('start').disabled=active||changing;
  $('stop').disabled=!active||changing||publishing;
- $('camera').disabled=!active||changing||publishing||!!peer;
+ $('camera').disabled=!active||changing||publishing||!!peer||!!tunnel;
  $('snapshot').disabled=!active;
  $('scan').disabled=$('stream').disabled=active||changing;
- $('publish').disabled=changing||publishing||scanning||!!peer;
- $('disconnect').disabled=!peer||publishing;
+ $('publish').disabled=changing||publishing||scanning||!!peer||!!tunnel;
+ $('disconnect').disabled=!(peer||tunnel)||publishing;
 }
 function diagnostic(){
  $('diagnostics').textContent=JSON.stringify({settings:track()?.getSettings(),capabilities:track()?.getCapabilities?.()},null,2);
@@ -115,7 +119,7 @@ function controls(){
  diagnostic();
 }
 async function openCamera(id){
- if(changing||publishing||peer)return;
+ if(changing||publishing||peer||tunnel)return;
  changing=true;buttons();
  try{
  if(!isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('A trusted HTTPS connection is required to access the camera.');
@@ -164,7 +168,7 @@ function whipEndpoint(text){
  }catch{}
 }
 async function scan(){
- if(changing||publishing||scanning||peer)return;
+ if(changing||publishing||scanning||peer||tunnel)return;
  // An address that came with the page's link was not read by this camera: anyone can make such a link.
  if(scanned&&scanned===linked){
   if(!confirm(phases.confirm(new URL(linked).host))){scanned=linked=undefined;return;}
@@ -187,22 +191,53 @@ async function scan(){
  finally{scanning=false;phase();buttons()}
  if(endpoint){scanned=endpoint;await publish(endpoint);}
 }
-async function disconnect(){
+async function closePeer(){
  const old=peer;peer=undefined;old?.close();
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
+}
+async function disconnect(){
+ tunnel?.abort();tunnel=undefined;
+ await closePeer();
  phase();streamStatus('');buttons();
 }
-// The receiver answered over the internet, but the video goes to it over the local network.
-async function unreachable(pc){
+// The receiver answered over the internet, but WebRTC's video found no way to it: the two are on different
+// networks. KiCad MCP also takes JPEG frames at the same HTTPS address; other receivers refuse them.
+async function throughTunnel(pc,endpoint){
  if(peer!==pc)return;
+ const sending=tunnel=new AbortController();
+ phase('tunnel');buttons();
+ await closePeer();
+ const address=endpoint.href.replace(/\/whip$/,'/frame');
+ const video=$('preview');const canvas=document.createElement('canvas');const ctx=canvas.getContext('2d');
+ let live=false,lost;
+ while(tunnel===sending&&track()?.readyState==='live'){
+  const began=performance.now();
+  try{
+   if(!video.videoWidth)throw Error('No frame yet.');
+   canvas.width=video.videoWidth;canvas.height=video.videoHeight;ctx.drawImage(video,0,0);
+   const frame=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.92));
+   const response=await fetch(address,{method:'POST',headers:{'Content-Type':'image/jpeg'},body:frame,signal:AbortSignal.any?.([sending.signal,AbortSignal.timeout(15000)])??sending.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   if(tunnel!==sending)return;
+   lost=undefined;if(!live){live=true;phase('liveTunnel');}
+  }catch{
+   if(tunnel!==sending)return;
+   lost??=began;
+   // Mobile data comes and goes: give it time before giving up.
+   if(performance.now()-lost>(live?20000:6000))break;
+   await new Promise(resolve=>setTimeout(resolve,500));
+  }
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,200-(performance.now()-began))));
+ }
+ if(tunnel!==sending)return;
  const retry=scanned;await stop();scanned=retry;
- phase('unreachable');
+ phase(live?'expired':'unreachable');
 }
 async function publish(address=$('endpoint').value){
- if(changing||publishing||scanning||peer)return;
+ if(changing||publishing||scanning||peer||tunnel)return;
  if(track()?.readyState!=='live'){
   await openCamera();
-  if(track()?.readyState!=='live'||publishing||peer)return;
+  if(track()?.readyState!=='live'||publishing||peer||tunnel)return;
  }
  publishing=true;buttons();phase('connecting');streamStatus('');
  let endpoint;
@@ -217,7 +252,7 @@ async function publish(address=$('endpoint').value){
  try{await sender.setParameters({...sender.getParameters(),degradationPreference:'maintain-resolution'});}catch{}
  pc.onconnectionstatechange=()=>{
   if(peer!==pc)return;
-  if(pc.connectionState==='failed')unreachable(pc);
+  if(pc.connectionState==='failed')throughTunnel(pc,endpoint);
   else phase(pc.connectionState==='connected'?'live':'connecting');
  };
  await pc.setLocalDescription(await pc.createOffer());
@@ -236,7 +271,7 @@ async function publish(address=$('endpoint').value){
  }
  await pc.setRemoteDescription({type:'answer',sdp:await response.text()});
  if(address!==scanned)try{localStorage.setItem(endpointStorageKey,endpoint.href);}catch{}
- setTimeout(()=>{if(pc.connectionState!=='connected')unreachable(pc);},12000);
+ setTimeout(()=>{if(pc.connectionState!=='connected')throughTunnel(pc,endpoint);},6000);
  }catch(e){
   const qr=address===scanned;await stop();
   if(qr)phase('expired');
@@ -252,13 +287,21 @@ function openEndpoint(){
  document.querySelector('.camera-settings').open=true;
  $('endpoint').scrollIntoView({block:'center'});$('endpoint').focus();
 }
+// The link in KiCad MCP's QR code carries the address: opening it is enough to start, after a confirmation.
+async function openLink(){
+ const endpoint=whipEndpoint(location.href);
+ if(!endpoint)return;
+ if(peer||tunnel||scanning)await stop();
+ scanned=linked=endpoint;
+ await scan();
+}
 export function initialize(){
- scanned=linked=whipEndpoint(location.href);
  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
+ addEventListener('hashchange',openLink);openLink();
 }
-export async function dispose(){alive=false;await stop();}
+export async function dispose(){alive=false;removeEventListener('hashchange',openLink);await stop();}
