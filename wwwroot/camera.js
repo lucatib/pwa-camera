@@ -32,12 +32,12 @@ const phases=navigator.language.startsWith('it')?{
 // pictures by itself from the frames it receives. Asked for while streaming; other receivers do not answer.
 const guideWords=navigator.language.startsWith('it')?{
  whole:'Inquadra tutta la scheda dall\'alto e tieni fermo',closer:'Avvicinati',farther:'Allontanati un poco',
- hold:'Più piano…',lost:'Allontanati un poco',finished:'✓ Fatto: scheda coperta',
+ hold:'Più piano…',still:'Tieni fermo…',lost:'Allontanati un poco',finished:'✓ Fatto: scheda coperta',
  move:'Sposta il telefono ',square:(n,done,total)=>'Riquadro '+n+' · '+done+' su '+total,skip:'Salta',
  directions:['a destra','in basso a destra','in basso','in basso a sinistra','a sinistra','in alto a sinistra','in alto','in alto a destra']
 }:{
  whole:'Frame the whole board from above and hold still',closer:'Move closer',farther:'Move back a little',
- hold:'Slower…',lost:'Move back a little',finished:'✓ Done: the board is covered',
+ hold:'Slower…',still:'Hold still…',lost:'Move back a little',finished:'✓ Done: the board is covered',
  move:'Move the phone ',square:(n,done,total)=>'Square '+n+' · '+done+' of '+total,skip:'Skip',
  directions:['right','down right','down','down left','left','up left','up','up right']
 };
@@ -48,7 +48,8 @@ function showGuide(state,address){
  $('guide').hidden=!on;
  if(!on){$('guideBox').setAttribute('hidden','');$('guideArrow').hidden=$('guideMap').hidden=true;guideTaken=guideMapShown=undefined;return;}
  const tiles=state.step==='tiles';
- const text=guideWords[state.say]??'';
+ // 'hold' is "slower" on a square, but "keep still" while the whole board is being pictured.
+ const text=guideWords[state.step==='whole'&&state.say==='hold'?'still':state.say]??'';
  // One line. On a square the arrow shows the way: the words are added only when there is something else to do.
  $('guideText').textContent=tiles?[guideWords.square(state.target,state.done.length,state.total),state.say==='move'?'':text].filter(Boolean).join(' · ')
   :state.say!=='move'?text:state.arrow===null?'':text+guideWords.directions[Math.round(state.arrow/45)%8];
@@ -79,7 +80,7 @@ function showGuide(state,address){
 }
 async function watchGuide(endpoint){
  const watching=guide={address:endpoint.href.replace(/\/whip$/,'/guide')};
- let answered=false,failures=0;
+ let answered=false,failures=0,held;
  while(guide===watching){
   let state;
   try{
@@ -93,6 +94,12 @@ async function watchGuide(endpoint){
   if(guide!==watching)return;
   // A fault in showing one instruction must not stop the next ones, nor go unseen.
   if(state||failures>3)try{showGuide(state,watching.address);}catch(e){streamStatus('Guide: '+e.message);}
+  // The guide pictures the whole board once the view sits still, which a shaking hand or a slow link may
+  // never give it: then ask for that picture, so nobody has to press anything.
+  if(state?.step==='whole'&&state.say==='hold'){
+   held??=performance.now();
+   if(performance.now()-held>4000){held=undefined;askGuide('shoot');}
+  }else held=undefined;
   await new Promise(resolve=>setTimeout(resolve,state?.active&&state.step!=='finished'?300:1500));
  }
 }
