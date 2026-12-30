@@ -23,6 +23,76 @@ const phases=navigator.language.startsWith('it')?{
   unreachable:'The video cannot reach the computer. Connect the phone to the same Wi-Fi as the computer, with mobile data and VPN off, then try again.',
  expired:'The computer does not answer. Start a new scan there and point at its new QR code.'
 };
+// KiCad MCP may lead the operator over the board, square by square: it says where to move, and takes the
+// pictures by itself from the frames it receives. Asked for while streaming; other receivers do not answer.
+const guideWords=navigator.language.startsWith('it')?{
+ whole:'Inquadra tutta la scheda dall\'alto e tieni fermo',closer:'Avvicinati',farther:'Allontanati un poco',
+ hold:'Più piano…',lost:'Non riconosco la zona: allontanati un poco',finished:'✓ Fatto: scheda coperta',
+ move:'Sposta il telefono ',square:(n,done,total,shots)=>'Riquadro '+n+' · '+done+'/'+total+' · '+shots+' foto',shoot:'Scatta',skip:'Salta',
+ directions:['a destra','in basso a destra','in basso','in basso a sinistra','a sinistra','in alto a sinistra','in alto','in alto a destra']
+}:{
+ whole:'Frame the whole board from above and hold still',closer:'Move closer',farther:'Move back a little',
+ hold:'Slower…',lost:'I do not recognise this spot: move back a little',finished:'✓ Done: the board is covered',
+ move:'Move the phone ',square:(n,done,total,shots)=>'Square '+n+' · '+done+'/'+total+' · '+shots+' shots',shoot:'Take',skip:'Skip',
+ directions:['right','down right','down','down left','left','up left','up','up right']
+};
+let guide,guideTaken,guideMapShown;
+function showGuide(state,address){
+ const on=!!state?.active;
+ document.querySelector('.camera-app').classList.toggle('guiding',on);
+ $('guide').hidden=!on;
+ if(!on){$('guideBox').setAttribute('hidden','');$('guideArrow').hidden=$('guideMap').hidden=true;guideTaken=guideMapShown=undefined;return;}
+ const finished=state.step==='finished',tiles=state.step==='tiles';
+ const text=guideWords[state.say]??'';
+ $('guideText').textContent=(tiles?guideWords.square(state.target,state.done.length,state.total,state.shots)+'\n':'')
+  +(state.say!=='move'?text:state.arrow===null?'':text+guideWords.directions[Math.round(state.arrow/45)%8]);
+ $('guide').dataset.say=state.say;
+ $('guideShoot').hidden=finished;$('guideSkip').hidden=!tiles;
+ $('guideArrow').hidden=state.say!=='move'||state.arrow===null;
+ $('guideArrow').style.transform='translate(-50%,-50%) rotate('+(state.arrow??0)+'deg)';
+ // The square's outline over the live picture: the frame's coordinates, cropped as the video is.
+ const video=$('preview'),box=$('guideBox'),[width,height]=state.frame;
+ if(state.quad&&video.videoWidth&&(width>height)===(video.videoWidth>video.videoHeight)){
+  box.setAttribute('viewBox','0 0 '+video.videoWidth+' '+video.videoHeight);
+  box.firstElementChild.setAttribute('points',state.quad.map(([x,y])=>x*video.videoWidth+','+y*video.videoHeight).join(' '));
+  box.dataset.say=state.say;box.removeAttribute('hidden');
+ }else box.setAttribute('hidden','');
+ $('guideMap').hidden=!state.map;
+ if(state.map){
+  const shown=address+'.jpg?v='+state.map;
+  if(shown!==guideMapShown)$('guideImg').src=guideMapShown=shown;
+  const cells=$('guideCells');cells.style.gridTemplate='repeat('+state.rows+',1fr) / repeat('+state.columns+',1fr)';
+  cells.replaceChildren(...Array.from({length:state.columns*state.rows},(_,i)=>{
+   const cell=document.createElement('span'),n=i+1;cell.textContent=n;
+   cell.className=state.done.includes(n)?'done':state.skipped.includes(n)?'skipped':n===state.target?'target':'';
+   return cell;
+  }));
+ }
+ if(state.taken>guideTaken){const flash=document.querySelector('.camera-app');flash.classList.remove('taken');void flash.offsetWidth;flash.classList.add('taken');}
+ guideTaken=state.taken;
+}
+async function watchGuide(endpoint){
+ const watching=guide={address:endpoint.href.replace(/\/whip$/,'/guide')};
+ let answered=false,failures=0;
+ while(guide===watching){
+  let state;
+  try{
+   const response=await fetch(watching.address,{cache:'no-store',signal:AbortSignal.timeout(5000)});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   state=await response.json();answered=true;failures=0;
+  }catch{
+   // Another receiver never answers; a tunnel may miss a few.
+   if(++failures>=20&&!answered)return;
+  }
+  if(guide!==watching)return;
+  if(state||failures>3)showGuide(state,watching.address);
+  await new Promise(resolve=>setTimeout(resolve,state?.active&&state.step!=='finished'?300:1500));
+ }
+}
+function endGuide(){guide=undefined;showGuide();}
+function askGuide(action){
+ if(guide)fetch(guide.address,{method:'POST',body:action,signal:AbortSignal.timeout(5000)}).catch(()=>{});
+}
 function phase(name){
  $('phase').textContent=phases[name]??'';$('phase').hidden=!name;
  document.querySelector('.camera-app').dataset.phase=name??'';
@@ -196,7 +266,7 @@ async function closePeer(){
  const url=sessionUrl;sessionUrl=undefined;if(url)try{await fetch(url,{method:'DELETE',signal:AbortSignal.timeout(5000)});}catch{}
 }
 async function disconnect(){
- tunnel?.abort();tunnel=undefined;
+ endGuide();tunnel?.abort();tunnel=undefined;
  await closePeer();
  phase();streamStatus('');buttons();
 }
@@ -245,6 +315,7 @@ async function publish(address=$('endpoint').value){
  endpoint=new URL(address);
  if(endpoint.protocol!=='https:')throw Error('An HTTPS endpoint is required.');
  const pc=new RTCPeerConnection();peer=pc;
+ watchGuide(endpoint);
  // Component markings need every pixel: under load drop frames, not resolution. KiCad MCP looks at 5
  // frames a second; sending few more leaves the Wi-Fi room, as a lost packet spoils the picture.
  track().contentHint='detail';
@@ -313,6 +384,8 @@ export function initialize(){
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
+ $('guideShoot').textContent=guideWords.shoot;$('guideSkip').textContent=guideWords.skip;
+ $('guideShoot').onclick=()=>askGuide('shoot');$('guideSkip').onclick=()=>askGuide('skip');
  for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();unstick();$('preview').addEventListener('playing',()=>{refit();unstick();});
  addEventListener('hashchange',openLink);openLink();
 }

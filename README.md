@@ -17,6 +17,7 @@ Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
 - Send video without audio using WebRTC and a WHIP-compatible receiver.
 - Open the link in the QR code shown by [KiCad MCP](https://github.com/lucatib/kicad-mcp) to start streaming to it, also from another network.
 - View camera settings and capabilities for device diagnostics.
+- While KiCad MCP grabs close-ups of a board, show which way to move, the square asked for and what is already covered.
 
 Camera access requires HTTPS (or localhost). Camera behavior varies by device and browser. Preview filters do not alter captured images or the transmitted video.
 
