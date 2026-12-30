@@ -2,6 +2,11 @@ let stream, peer, tunnel, sessionUrl, scanned, linked, publishing=false, changin
 const $=id=>document.getElementById(id);
 const endpointStorageKey='pwa-camera.whip-endpoint';
 const track=()=>stream?.getVideoTracks()[0];
+// 4K unless the operator chose less: component markings and tracks need the pixels.
+const resolutionStorageKey='pwa-camera.resolution';
+const resolutions={'2160':{width:{ideal:3840},height:{ideal:2160}},'1080':{width:{ideal:1920},height:{ideal:1080}}};
+const resolution=()=>resolutions[$('resolution').value]??resolutions['2160'];
+const bitrate=()=>$('resolution').value==='1080'?8_000_000:16_000_000;
 const status=message=>{$('status').textContent=message};
 const streamStatus=message=>{$('streamStatus').textContent=message};
 const phases=navigator.language.startsWith('it')?{
@@ -27,13 +32,13 @@ const phases=navigator.language.startsWith('it')?{
 // pictures by itself from the frames it receives. Asked for while streaming; other receivers do not answer.
 const guideWords=navigator.language.startsWith('it')?{
  whole:'Inquadra tutta la scheda dall\'alto e tieni fermo',closer:'Avvicinati',farther:'Allontanati un poco',
- hold:'Più piano…',lost:'Non riconosco la zona: allontanati un poco',finished:'✓ Fatto: scheda coperta',
- move:'Sposta il telefono ',square:(n,done,total,shots)=>'Riquadro '+n+' · '+done+'/'+total+' · '+shots+' foto',shoot:'Scatta',skip:'Salta',
+ hold:'Più piano…',lost:'Allontanati un poco',finished:'✓ Fatto: scheda coperta',
+ move:'Sposta il telefono ',square:(n,done,total)=>'Riquadro '+n+' · '+done+' su '+total,skip:'Salta',
  directions:['a destra','in basso a destra','in basso','in basso a sinistra','a sinistra','in alto a sinistra','in alto','in alto a destra']
 }:{
  whole:'Frame the whole board from above and hold still',closer:'Move closer',farther:'Move back a little',
- hold:'Slower…',lost:'I do not recognise this spot: move back a little',finished:'✓ Done: the board is covered',
- move:'Move the phone ',square:(n,done,total,shots)=>'Square '+n+' · '+done+'/'+total+' · '+shots+' shots',shoot:'Take',skip:'Skip',
+ hold:'Slower…',lost:'Move back a little',finished:'✓ Done: the board is covered',
+ move:'Move the phone ',square:(n,done,total)=>'Square '+n+' · '+done+' of '+total,skip:'Skip',
  directions:['right','down right','down','down left','left','up left','up','up right']
 };
 let guide,guideTaken,guideMapShown;
@@ -42,12 +47,13 @@ function showGuide(state,address){
  document.querySelector('.camera-app').classList.toggle('guiding',on);
  $('guide').hidden=!on;
  if(!on){$('guideBox').setAttribute('hidden','');$('guideArrow').hidden=$('guideMap').hidden=true;guideTaken=guideMapShown=undefined;return;}
- const finished=state.step==='finished',tiles=state.step==='tiles';
+ const tiles=state.step==='tiles';
  const text=guideWords[state.say]??'';
- $('guideText').textContent=(tiles?guideWords.square(state.target,state.done.length,state.total,state.shots)+'\n':'')
-  +(state.say!=='move'?text:state.arrow===null?'':text+guideWords.directions[Math.round(state.arrow/45)%8]);
+ // One line. On a square the arrow shows the way: the words are added only when there is something else to do.
+ $('guideText').textContent=tiles?[guideWords.square(state.target,state.done.length,state.total),state.say==='move'?'':text].filter(Boolean).join(' · ')
+  :state.say!=='move'?text:state.arrow===null?'':text+guideWords.directions[Math.round(state.arrow/45)%8];
  $('guide').dataset.say=state.say;
- $('guideShoot').hidden=finished;$('guideSkip').hidden=!tiles;
+ $('guideSkip').hidden=!tiles;
  $('guideArrow').hidden=state.say!=='move'||state.arrow===null;
  $('guideArrow').style.transform='translate(-50%,-50%) rotate('+(state.arrow??0)+'deg)';
  // The square's outline over the live picture: the frame's coordinates, cropped as the video is.
@@ -85,7 +91,8 @@ async function watchGuide(endpoint){
    if(++failures>=20&&!answered)return;
   }
   if(guide!==watching)return;
-  if(state||failures>3)showGuide(state,watching.address);
+  // A fault in showing one instruction must not stop the next ones, nor go unseen.
+  if(state||failures>3)try{showGuide(state,watching.address);}catch(e){streamStatus('Guide: '+e.message);}
   await new Promise(resolve=>setTimeout(resolve,state?.active&&state.step!=='finished'?300:1500));
  }
 }
@@ -194,7 +201,7 @@ async function openCamera(id){
  try{
  if(!isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('A trusted HTTPS connection is required to access the camera.');
  stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null; controls();
- const constraints={width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30},...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}})};
+ const constraints={...resolution(),frameRate:{ideal:30},...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}})};
  stream=await navigator.mediaDevices.getUserMedia({video:constraints,audio:false});
  if(!alive){stream.getTracks().forEach(t=>t.stop());stream=undefined;return;}
  $('preview').srcObject=stream;await $('preview').play();
@@ -204,6 +211,16 @@ async function openCamera(id){
  controls();status('');
  }catch(e){stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status(e.message)}
  finally{changing=false;buttons()}
+}
+// Applied to the running camera, so it can be changed while streaming.
+async function setResolution(){
+ try{localStorage.setItem(resolutionStorageKey,$('resolution').value);}catch{}
+ const t=track();if(!t)return;
+ try{
+  await t.applyConstraints({...resolution(),frameRate:{ideal:30}});const got=t.getSettings();status(got.width+'×'+got.height);diagnostic();
+  const sender=peer?.getSenders()[0],parameters=sender?.getParameters();
+  if(parameters?.encodings?.length){parameters.encodings[0].maxBitrate=bitrate();await sender.setParameters(parameters);}
+ }catch(e){status(e.message)}
 }
 function snapshot(){
  const video=$('preview');if(!video.videoWidth){status('Wait for the first frame.');return;}
@@ -319,7 +336,7 @@ async function publish(address=$('endpoint').value){
  // Component markings need every pixel: under load drop frames, not resolution. KiCad MCP looks at 5
  // frames a second; sending few more leaves the Wi-Fi room, as a lost packet spoils the picture.
  track().contentHint='detail';
- const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:8_000_000,maxFramerate:10}]});
+ const {sender}=pc.addTransceiver(track(),{direction:'sendonly',streams:[stream],sendEncodings:[{maxBitrate:bitrate(),maxFramerate:10}]});
  try{await sender.setParameters({...sender.getParameters(),degradationPreference:'maintain-resolution'});}catch{}
  pc.onconnectionstatechange=()=>{
   if(peer!==pc)return;
@@ -379,13 +396,18 @@ async function openLink(){
 }
 export function initialize(){
  try{$('endpoint').value=localStorage.getItem(endpointStorageKey)??'';}catch{}
+ try{$('resolution').value=localStorage.getItem(resolutionStorageKey)??'2160';}catch{}
+ $('resolution').onchange=setResolution;
+ // iOS keeps the smaller height it used while the settings or one of their menus were open.
+ const settings=document.querySelector('.camera-settings');
+ for(const name of ['toggle','focusout'])settings.addEventListener(name,()=>{refit();unstick();});
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
  $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();
- $('guideShoot').textContent=guideWords.shoot;$('guideSkip').textContent=guideWords.skip;
- $('guideShoot').onclick=()=>askGuide('shoot');$('guideSkip').onclick=()=>askGuide('skip');
+ $('guideSkip').textContent=guideWords.skip;
+ $('guideSkip').onclick=()=>askGuide('skip');
  for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();unstick();$('preview').addEventListener('playing',()=>{refit();unstick();});
  addEventListener('hashchange',openLink);openLink();
 }

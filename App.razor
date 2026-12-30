@@ -12,7 +12,7 @@
   <div class="camera-toolbar">
     <div id="guide" hidden>
       <p id="guideText" role="status"></p>
-      <div class="actions"><button id="guideShoot">Take</button><button id="guideSkip">Skip</button></div>
+      <div class="actions"><button id="guideSkip">Skip</button></div>
     </div>
     <div id="zoom-control"></div>
     <div class="actions">
@@ -29,6 +29,7 @@
     <summary>Settings</summary>
     <div class="panel">
       <label>Camera<select id="camera" disabled></select></label>
+      <label>Resolution<select id="resolution"><option value="2160">4K (3840×2160)</option><option value="1080">Full HD (1920×1080)</option></select></label>
       <label>Preview filter<select id="filter"><option value="none">Original</option><option value="grayscale(1)">Grayscale</option><option value="contrast(1.7)">High contrast</option><option value="grayscale(1) contrast(2)">Component markings</option></select></label>
       <div id="controls"></div>
       <details><summary>Camera diagnostics</summary><pre id="diagnostics"></pre></details>
