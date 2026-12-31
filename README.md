@@ -1,75 +1,50 @@
 # PWA Camera
 
-**[Open the app](https://lucatib.github.io/pwa-camera/)**
+A phone camera for circuit boards, in a web page: nothing to install. It streams live to
+[KiCad MCP](https://github.com/lucatib/kicad-mcp), which leads you over the board square by square and takes the pictures by itself.
 
-<img src="docs/screenshot.jpg" width="160" alt="The app framing a printed circuit board, with the zoom slider and the Capture frame and Stop buttons">
+**[Launch the camera](https://lucatib.github.io/pwa-camera/)** (on a phone: iPhone or Android)
 
-A browser-based laboratory camera for inspecting printed circuit boards, reading component markings and streaming video to external analysis tools.
+## The squares
 
-Built with Blazor WebAssembly (.NET 10), JavaScript camera APIs and WebRTC.
+<img src="docs/guide.jpg" width="720" alt="Three phone screens: an arrow leading to square 16 of 28, the same square outlined in green, and the finished map with all 28 squares covered">
 
-## Features
+1. **Frame the whole board.** KiCad MCP finds its outline and divides it into numbered squares by itself: 4 x 7 on this board.
+2. **Follow the arrow.** It leads to the next square, marked in yellow on the map. Move close, without stopping: every sharp close-up of a part not yet covered is saved, with no button to press.
+3. **Watch the map turn green.** The outline goes green with "Slower…" when the picture is blurred. **Skip** leaves a square out. When every square is covered, the board is done.
 
-- Select any camera lens exposed by the browser, including an ultra-wide or macro-capable lens when available.
-- Live preview with capability-based zoom, focus, exposure and torch controls.
-- Grayscale and high-contrast preview filters.
-- Capture an unfiltered PNG at the current video resolution.
-- Send video without audio using WebRTC and a WHIP-compatible receiver.
-- Ask the camera for 4K, or Full HD, as chosen in Settings; the browser and device decide what they deliver.
-- Open the link in the QR code shown by [KiCad MCP](https://github.com/lucatib/kicad-mcp) to start streaming to it, also from another network.
-- View camera settings and capabilities for device diagnostics.
-- While KiCad MCP grabs close-ups of a board, show which way to move, the square asked for and what is already covered. No button to press: a whole-board picture that does not come by itself is asked for after a few seconds.
+KiCad MCP can then join the close-ups into one detailed picture of the board, to read markings and follow tracks.
 
-Camera access requires HTTPS (or localhost). Camera behavior varies by device and browser. Preview filters do not alter captured images or the transmitted video.
+<sub>The app's screens drawn over an [example photo](https://github.com/lucatib/kicad-mcp/tree/main/examples/raise_fd10), with squares, arrow and map computed by KiCad MCP's guide.</sub>
 
-## Getting started
+## Start
 
-Install the .NET 10 SDK.
+Ask KiCad MCP for a board scan, point the phone's own camera at the QR code it shows, open the link and confirm: streaming starts by itself. With the app already open, **Start with QR** reads the same code.
+
+On the same network the video goes straight to the computer. From another one, or on mobile data, the app sends pictures through a temporary HTTPS address, up to 5 a second.
+
+## Also
+
+- Asks the camera for 4K, or Full HD, as chosen in Settings; the phone and browser decide what they deliver.
+- Lens, zoom, focus, exposure and torch, where the browser offers them.
+- Grayscale and high-contrast preview filters, for component markings. They do not change the pictures or the video.
+- **Capture frame** saves a PNG at the video's resolution, also without KiCad MCP.
+
+## Other receivers
+
+**Start streaming** opens Settings: enter the HTTPS address of a WHIP receiver, such as MediaMTX, and press **Publish**. The receiver must allow the app's origin via CORS, expose the `Location` header and be reachable over WebRTC; the app does not use trickle ICE or TURN. There is no authentication: use it on a network you trust, and do not expose the receiver to the internet.
+
+## Development
+
+Blazor WebAssembly, with the .NET 10 SDK:
 
 ```sh
-dotnet restore
 dotnet run --urls https://localhost:5001
-```
-
-For mobile testing, publish the application:
-
-```sh
 dotnet publish -c Release
 ```
 
-Serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate trusted by the phone. Open the URL in Safari on iOS or Chrome on Android, select **Start camera**, and grant camera permission.
-
-## Streaming
-
-With KiCad MCP, scan the QR code it shows with the phone's own camera and open the link: after you confirm the address, streaming starts by itself. With the app already open, **Start with QR** reads the same code. KiCad MCP opens a temporary HTTPS address for each scan, so there is no certificate to install and nothing to type. On the same network the video goes straight to the computer; otherwise, as on mobile data, the app sends JPEG frames through that HTTPS address, up to 5 a second.
-
-For any other receiver, press **Start streaming**: it opens **Settings** at the address. Enter an HTTPS WHIP endpoint from a compatible receiver, such as a configured MediaMTX server, and press **Publish**. The app uses an SDP offer/answer without trickle ICE. The receiver must allow the frontend origin via CORS, expose the Location response header, and be reachable over the negotiated ICE transport.
-
-Do not expose an unauthenticated receiver to the public internet. The app is intended for a trusted laboratory network; authentication and TURN configuration are not implemented yet.
-
-## MCP integration
-
-The intended architecture keeps the existing Any Camera source independent of the new WebRTC source. Both will feed the same server-side frame processing and component recognition pipeline. KiCad MCP receives and processes the video; this app only sends it.
-
-## Mobile verification checklist
-
-Test independently on iOS Safari and Android Chrome:
-
-- Camera permission, lens selection and rear-camera macro focus.
-- Zoom, focus distance, exposure and torch where reported by the browser.
-- Actual resolution, frame rate, preview filters and PNG capture.
-- WHIP publishing and disconnect against a configured receiver.
-
-## Roadmap
-
-- Full-resolution still photography and optional filtered output.
-- Authenticated streaming and configurable STUN/TURN.
-- MCP commands, frame acquisition and component recognition.
-- Complete PWA installation support with icons and offline application caching.
-- Automated builds and device testing.
-
-The camera starts by itself only from a link with a receiver address, after you confirm it.
+To try it on a phone, serve `bin/Release/net10.0/publish/wwwroot` over HTTPS with a certificate the phone trusts: browsers give access to the camera only over HTTPS or on localhost.
 
 ## License
 
-PWA Camera is released under the [MIT License](LICENSE). It includes [jsQR](https://github.com/cozmo/jsQR) 1.4.0, under the [Apache License 2.0](wwwroot/lib/jsqr/LICENSE).
+[MIT](LICENSE). Includes [jsQR](https://github.com/cozmo/jsQR) 1.4.0, under the [Apache License 2.0](wwwroot/lib/jsqr/LICENSE).
