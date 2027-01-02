@@ -28,7 +28,7 @@ On the same network the video goes straight to the computer. From another one, o
 - Asks the camera for 4K, or Full HD, as chosen in Settings; the phone and browser decide what they deliver.
 - Lens, zoom, focus, exposure and torch, where the browser offers them.
 - Grayscale and high-contrast preview filters, for component markings. They do not change the pictures or the video.
-- **Capture frame** saves a PNG at the video's resolution, also without KiCad MCP.
+- **Capture frame** saves a PNG at the video's resolution, also without KiCad MCP. On iPhone and iPad it opens the share sheet: **Save Image** puts it in Photos.
 
 ## Other receivers
 
