@@ -432,5 +432,7 @@ export function initialize(){
  $('guideSkip').onclick=()=>askGuide('skip');
  for(const [target,name] of fitEvents)target.addEventListener(name,refit);refit();unstick();$('preview').addEventListener('playing',()=>{refit();unstick();});
  addEventListener('hashchange',openLink);openLink();
+ // Without it the app works all the same, but only with a network.
+ navigator.serviceWorker?.register('service-worker.js',{updateViaCache:'none'}).catch(()=>{});
 }
 export async function dispose(){alive=false;removeEventListener('hashchange',openLink);for(const [target,name] of fitEvents)target.removeEventListener(name,refit);await stop();}

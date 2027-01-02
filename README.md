@@ -29,6 +29,7 @@ On the same network the video goes straight to the computer. From another one, o
 - Lens, zoom, focus, exposure and torch, where the browser offers them.
 - Grayscale and high-contrast preview filters, for component markings. They do not change the pictures or the video.
 - **Capture frame** takes a picture at the video's resolution and shows it: **Save** downloads it as a PNG, **Back** leaves it. It works also without KiCad MCP.
+- Can be added to the Home Screen, from Safari's Share menu or Chrome's menu. Once opened with a network, it also opens without one.
 
 ## Other receivers
 
