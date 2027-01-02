@@ -108,6 +108,7 @@ function askGuide(action){
  if(guide)fetch(guide.address,{method:'POST',body:action,signal:AbortSignal.timeout(5000)}).catch(()=>{});
 }
 function phase(name){
+ if(name)closePicture();
  $('phase').textContent=phases[name]??'';$('phase').hidden=!name;
  document.querySelector('.camera-app').dataset.phase=name??'';
 }
@@ -234,20 +235,20 @@ async function setResolution(){
   if(parameters?.encodings?.length){parameters.encodings[0].maxBitrate=bitrate();await sender.setParameters(parameters);}
  }catch(e){status(e.message)}
 }
-// Where the browser puts a download: it does not tell the page, nor whether the operator accepted it.
-const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-let savedTimer;
-function showSaved(name){
- const italian=navigator.language.startsWith('it');
- const folder=apple?(italian?'app File › Download':'Files app › Downloads'):(italian?'cartella Download':'Downloads folder');
- $('saved').textContent=(italian?'La foto è in: ':'The picture is in: ')+folder+'\n'+name;
- clearTimeout(savedTimer);savedTimer=setTimeout(()=>{const saved=$('saved');if(saved)saved.textContent='';},5000);
-}
+// The picture just taken stays on the screen until the operator saves it or goes back to the camera.
 function snapshot(){
- const video=$('preview');if(!video.videoWidth){status('Wait for the first frame.');return;}
- const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
- const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0);
- canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();showSaved(a.download);setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+ const video=$('preview'),still=$('still');if(!video.videoWidth){status('Wait for the first frame.');return;}
+ still.width=video.videoWidth;still.height=video.videoHeight;still.getContext('2d').drawImage(video,0,0);
+ still.hidden=$('stillActions').hidden=false;
+}
+function closePicture(){
+ const still=$('still');if(!still||still.hidden)return;
+ still.hidden=$('stillActions').hidden=true;still.width=still.height=0;
+}
+// The browser itself says where the file goes, or asks.
+function savePicture(){
+ $('still').toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+ closePicture();
 }
 async function qrReader(){
  if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
@@ -389,7 +390,7 @@ async function publish(address=$('endpoint').value){
  finally{publishing=false;buttons()}
 }
 async function stop(){
- scanning=false;scanned=undefined;
+ scanning=false;scanned=undefined;closePicture();
  await disconnect();stream?.getTracks().forEach(t=>t.stop());stream=undefined;$('preview').srcObject=null;controls();status('');buttons();
 }
 function openEndpoint(){
@@ -423,7 +424,7 @@ export function initialize(){
  const settings=document.querySelector('.camera-settings');
  for(const name of ['toggle','focusout'])settings.addEventListener(name,()=>{refit();unstick();});
  alive=true;$('start').onclick=()=>openCamera();$('camera').onchange=e=>openCamera(e.target.value);
- $('stop').onclick=stop;$('snapshot').onclick=snapshot;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
+ $('stop').onclick=stop;$('snapshot').onclick=snapshot;const italian=navigator.language.startsWith('it');$('save').textContent=italian?'Salva':'Save';$('save').onclick=savePicture;$('back').textContent=italian?'Indietro':'Back';$('back').onclick=closePicture;$('filter').onchange=e=>$('preview').style.filter=e.target.value;
  $('stream').onclick=openEndpoint;
  // The progress and any error show on the main screen, which the settings cover.
  $('publish').onclick=()=>{document.querySelector('.camera-settings').open=false;publish();};$('scan').onclick=scan;$('disconnect').onclick=disconnect;buttons();

@@ -21,7 +21,7 @@ body, p, h2 { margin: 0; }
   background: #050608;
 }
 
-#preview {
+#preview, #still {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -55,7 +55,7 @@ body, p, h2 { margin: 0; }
   border-radius: 14px;
 }
 
-#phase, #saved {
+#phase {
   position: absolute;
   top: calc(max(12px, env(safe-area-inset-top)) + 56px);
   left: 12px;
@@ -68,8 +68,9 @@ body, p, h2 { margin: 0; }
   text-align: center;
   white-space: pre-line;
 }
-#phase[hidden], #saved:empty { display: none; }
-#saved { font-size: 1rem; overflow-wrap: anywhere; pointer-events: none; }
+#phase[hidden], #still[hidden], #stillActions[hidden] { display: none; }
+/* A picture to save or leave: nothing else to press. */
+#stillActions:not([hidden]) ~ * { display: none !important; }
 [data-phase=scan] #phase { font-size: 1.35rem; background: #fff; color: #080b0f; }
 [data-phase=unreachable] #phase, [data-phase=expired] #phase { background: #9a3412; }
 /* The computer takes the pictures while it receives the video. */

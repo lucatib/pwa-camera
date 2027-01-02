@@ -5,12 +5,13 @@
 <main class="camera-app">
   <span id="version">v@(Version)</span>
   <video id="preview" autoplay playsinline muted></video>
+  <canvas id="still" hidden></canvas>
   <svg id="guideBox" preserveAspectRatio="xMidYMid slice" aria-hidden="true" hidden><polygon></polygon></svg>
   <div id="guideArrow" aria-hidden="true" hidden>➜</div>
   <div id="guideMap" aria-hidden="true" hidden><img id="guideImg" alt=""><div id="guideCells"></div></div>
   <p id="phase" role="status" hidden></p>
-  <p id="saved" role="status"></p>
   <div class="camera-toolbar">
+    <div id="stillActions" class="actions" hidden><button id="save"></button><button id="back"></button></div>
     <div id="guide" hidden>
       <p id="guideText" role="status"></p>
       <div class="actions"><button id="guideSkip">Skip</button></div>
