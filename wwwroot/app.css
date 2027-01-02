@@ -93,7 +93,12 @@ summary { cursor: pointer; }
 }
 
 label, #controls { display: grid; gap: 6px; }
-#zoom-control label { display: block; }
+#zoom-control { display: flex; align-items: center; gap: 12px; }
+#zoom-control:empty { display: none; }
+#zoom-control label { flex: 1; min-width: 0; }
+#zoom-control label:not(.torch) { display: block; }
+#zoom-control .torch { flex: none; display: flex; align-items: center; min-height: 44px; margin-left: auto; font-size: .85rem; }
+.torch input { width: 18px; height: 18px; margin: 0; accent-color: #69d7f0; }
 output { font-variant-numeric: tabular-nums; }
 input[type=range] { width: 100%; margin: 0; accent-color: #69d7f0; }
 button, select, input[type=url] {

@@ -197,7 +197,12 @@ function controls(){
   bindZoom(input, output, t);
   continue;
  }
- input.onchange=()=>setControl(key,input.type==='checkbox'?input.checked:input.type==='range'?Number(input.value):input.value);
+ if(key==='torch'){
+  label.className='torch';label.prepend(input);zoomRoot.append(label);
+  input.onchange=async()=>{try{await t.applyConstraints({advanced:[{torch:input.checked}]});status('');diagnostic();}catch(e){input.checked=!input.checked;status(e.message);}};
+  continue;
+ }
+ input.onchange=()=>setControl(key,input.type==='range'?Number(input.value):input.value);
  label.append(input);root.append(label);
  }
  diagnostic();
