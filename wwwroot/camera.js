@@ -234,22 +234,11 @@ async function setResolution(){
   if(parameters?.encodings?.length){parameters.encodings[0].maxBitrate=bitrate();await sender.setParameters(parameters);}
  }catch(e){status(e.message)}
 }
-// On iPhone and iPad a download ends in Files; only the share sheet offers Save Image, into Photos.
-const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
-function download(file){
- const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-async function save(file){
- if(!apple||!navigator.canShare?.({files:[file]})){download(file);return;}
- try{await navigator.share({files:[file]});}
- // Closed without choosing, or already open: nothing to save.
- catch(e){if(e.name!=='AbortError'&&e.name!=='InvalidStateError')download(file);}
-}
 function snapshot(){
  const video=$('preview');if(!video.videoWidth){status('Wait for the first frame.');return;}
  const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0);
- canvas.toBlob(blob=>{if(blob)save(new File([blob],'pwa-camera-'+Date.now()+'.png',{type:'image/png'}));},'image/png');
+ canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
 }
 async function qrReader(){
  if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
