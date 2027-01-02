@@ -234,11 +234,20 @@ async function setResolution(){
   if(parameters?.encodings?.length){parameters.encodings[0].maxBitrate=bitrate();await sender.setParameters(parameters);}
  }catch(e){status(e.message)}
 }
+// Where the browser puts a download: it does not tell the page, nor whether the operator accepted it.
+const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+let savedTimer;
+function showSaved(name){
+ const italian=navigator.language.startsWith('it');
+ const folder=apple?(italian?'app File › Download':'Files app › Downloads'):(italian?'cartella Download':'Downloads folder');
+ $('saved').textContent=(italian?'La foto è in: ':'The picture is in: ')+folder+'\n'+name;
+ clearTimeout(savedTimer);savedTimer=setTimeout(()=>{const saved=$('saved');if(saved)saved.textContent='';},5000);
+}
 function snapshot(){
  const video=$('preview');if(!video.videoWidth){status('Wait for the first frame.');return;}
  const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
  const ctx=canvas.getContext('2d');ctx.drawImage(video,0,0);
- canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
+ canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='pwa-camera-'+Date.now()+'.png';a.click();showSaved(a.download);setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');
 }
 async function qrReader(){
  if('BarcodeDetector' in window&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){
